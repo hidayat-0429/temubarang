@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <keep package="com.dexterous.flutterlocalnotifications" />
+    <keep package="com.google.firebase" />
+    <tools:keep resource="drawable/ic_stat_temubarang" />
+</resources>

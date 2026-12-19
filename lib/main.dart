@@ -1,16 +1,23 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const supabaseUrl = 'https://wbvdxxkxjamhnjfmmhiw.supabase.co';
-const supabaseKey = 'sb_publishable_5_lw5tLRXPYCC72ZBYutGQ_jp4h0P6g';
+import 'config/environment.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+
+  // Initialize Hive untuk offline caching
+  await Hive.initFlutter();
+
+  await Supabase.initialize(
+    url: Environment.supabaseUrl,
+    publishableKey: Environment.supabaseKey,
+  );
   runApp(const TemuBarangApp());
 }
 
@@ -19,6 +26,12 @@ final supabase = Supabase.instance.client;
 const Color primaryGreen = Color(0xFF789681);
 const Color darkGreen = Color(0xFF293B30);
 const Color backgroundColor = Color(0xFFF7F5EF);
+
+extension ThemeX on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get cardBg => isDark ? const Color(0xFF1E2421) : Colors.white;
+  Color get headingColor => isDark ? const Color(0xFFE6EDE8) : darkGreen;
+}
 
 class TemuBarangApp extends StatelessWidget {
   const TemuBarangApp({super.key});
@@ -219,7 +232,8 @@ class ReportDb {
   static Future<void> setItemStatus(String id, String itemStatus) async {
     await supabase
         .from('reports')
-        .update({'item_status': itemStatus}).eq('id', id);
+        .update({'item_status': itemStatus})
+        .eq('id', id);
   }
 
   static Future<bool> claim(String reportId, String userId) async {
@@ -261,11 +275,13 @@ class ReportDb {
     for (var i = 0; i < localPaths.length; i++) {
       final bytes = await File(localPaths[i]).readAsBytes();
       final name = '${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
-      await supabase.storage.from('photos').uploadBinary(
-        name,
-        bytes,
-        fileOptions: const FileOptions(contentType: 'image/jpeg'),
-      );
+      await supabase.storage
+          .from('photos')
+          .uploadBinary(
+            name,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
       urls.add(supabase.storage.from('photos').getPublicUrl(name));
     }
     return urls;
@@ -882,9 +898,9 @@ class _HomePageState extends State<HomePage> {
       await refreshItems();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Laporan dihapus.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Laporan dihapus.')));
     });
   }
 
@@ -1379,7 +1395,9 @@ class _HomePageState extends State<HomePage> {
                 child: ProfileStat(label: 'Laporan', value: myItems.length),
               ),
               const SizedBox(width: 12),
-              Expanded(child: ProfileStat(label: 'Hilang', value: lostCount)),
+              Expanded(
+                child: ProfileStat(label: 'Hilang', value: lostCount),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: ProfileStat(label: 'Ditemukan', value: foundCount),
@@ -2140,11 +2158,7 @@ class ItemStatusBadge extends StatelessWidget {
         const Color(0xFF526F5A),
         Icons.task_alt,
       ),
-      _ => (
-        const Color(0xFFFFF1E6),
-        const Color(0xFFEA580C),
-        Icons.search_off,
-      ),
+      _ => (const Color(0xFFFFF1E6), const Color(0xFFEA580C), Icons.search_off),
     };
 
     return Container(
@@ -2285,10 +2299,7 @@ class ProfileStat extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
-          ),
+          Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
         ],
       ),
     );
@@ -2327,9 +2338,9 @@ class _AuthPageState extends State<AuthPage> {
     final password = passwordController.text;
 
     if (username.isEmpty || password.isEmpty || (isRegister && name.isEmpty)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Semua kolom wajib diisi.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Semua kolom wajib diisi.')));
       return;
     }
     if (isRegister && password.length < 6) {
@@ -2352,9 +2363,9 @@ class _AuthPageState extends State<AuthPage> {
       setState(() {
         busy = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
       return;
     } on Exception {
       if (!mounted) return;
@@ -2453,33 +2464,28 @@ class _AuthPageState extends State<AuthPage> {
               ],
               TextField(
                 controller: usernameController,
-                decoration: inputDecoration(
-                  'Username',
-                  Icons.person_outline,
-                ),
+                decoration: inputDecoration('Username', Icons.person_outline),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: passwordController,
                 obscureText: obscure,
-                decoration: inputDecoration(
-                  'Password',
-                  Icons.lock_outline,
-                ).copyWith(
-                  suffixIcon: IconButton(
-                    onPressed: () {
-                      setState(() {
-                        obscure = !obscure;
-                      });
-                    },
-                    icon: Icon(
-                      obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      color: Colors.grey,
+                decoration: inputDecoration('Password', Icons.lock_outline)
+                    .copyWith(
+                      suffixIcon: IconButton(
+                        onPressed: () {
+                          setState(() {
+                            obscure = !obscure;
+                          });
+                        },
+                        icon: Icon(
+                          obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: Colors.grey,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
               ),
               const SizedBox(height: 22),
               SizedBox(

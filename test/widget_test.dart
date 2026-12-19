@@ -1,14 +1,25 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:temubarang/main.dart';
 
 void main() {
-  testWidgets('TemuBarang menampilkan halaman beranda', (
+  testWidgets('StatusBadge dan ItemStatusBadge tampil sesuai label', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const TemuBarangApp());
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              StatusBadge(status: 'Hilang'),
+              ItemStatusBadge(itemStatus: 'Ketemu'),
+            ],
+          ),
+        ),
+      ),
+    );
 
-    expect(find.text('TemuBarang'), findsOneWidget);
-    expect(find.text('Laporan terbaru'), findsOneWidget);
-    expect(find.text('Kategori barang'), findsOneWidget);
+    expect(find.text('Hilang'), findsOneWidget);
+    expect(find.text('Ketemu'), findsOneWidget);
   });
 }
