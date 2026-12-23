@@ -246,6 +246,27 @@ class ReportDb {
         .eq('id', id);
   }
 
+  static Future<List<Map<String, dynamic>>> loadNotifications() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return [];
+    final rows = await supabase
+        .from('notifications')
+        .select('id, title, body, is_read, created_at, report_id, type')
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  static Future<void> markAllNotificationsRead() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+    await supabase
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('user_id', user.id)
+        .eq('is_read', false);
+  }
+
   static Future<bool> claim(String reportId, String userId) async {
     try {
       await supabase.from('claims').insert({
@@ -396,6 +417,7 @@ class _HomePageState extends State<HomePage> {
   User? currentUser;
   bool booting = true;
   bool isOffline = false;
+  int unreadNotifications = 0;
 
   @override
   void initState() {
@@ -405,11 +427,137 @@ class _HomePageState extends State<HomePage> {
     loadSession();
   }
 
+  Future<void> refreshUnreadCount() async {
+    try {
+      final rows = await ReportDb.loadNotifications();
+      final count = rows.where((n) => n['is_read'] != true).length;
+      if (!mounted) return;
+      setState(() {
+        unreadNotifications = count;
+      });
+    } on Exception {
+      // Abaikan jika tabel notifikasi belum siap atau offline.
+    }
+  }
+
+  Future<void> openNotificationsSheet() async {
+    List<Map<String, dynamic>> rows = [];
+    try {
+      rows = await ReportDb.loadNotifications();
+      await ReportDb.markAllNotificationsRead();
+      if (mounted) {
+        setState(() {
+          unreadNotifications = 0;
+        });
+      }
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal memuat notifikasi. Periksa koneksi server.'),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    'Notifikasi',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: darkGreen,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (rows.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 28),
+                  child: Center(
+                    child: Text(
+                      'Belum ada notifikasi.',
+                      style: TextStyle(color: Colors.black54),
+                    ),
+                  ),
+                )
+              else
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(sheetContext).size.height * 0.55,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final n = rows[index];
+                      final isRead = n['is_read'] == true;
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                        leading: CircleAvatar(
+                          backgroundColor: isRead
+                              ? const Color(0xFFE8EFE8)
+                              : const Color(0xFFD3A878).withValues(alpha: 0.25),
+                          child: Icon(
+                            Icons.front_hand_outlined,
+                            color: isRead
+                                ? primaryGreen
+                                : const Color(0xFFD3A878),
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          (n['title'] ?? 'Notifikasi').toString(),
+                          style: TextStyle(
+                            fontWeight: isRead
+                                ? FontWeight.w500
+                                : FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        subtitle: Text(
+                          (n['body'] ?? '').toString(),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _handlePendingPush() {
     final reportId = pendingPushReportId.value;
     if (reportId == null || reportId.isEmpty) return;
     pendingPushReportId.value = null;
     refreshItems();
+    refreshUnreadCount();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -441,6 +589,7 @@ class _HomePageState extends State<HomePage> {
     });
     if (user != null) {
       PushNotifications.syncForUser();
+      refreshUnreadCount();
     }
   }
 
@@ -449,6 +598,7 @@ class _HomePageState extends State<HomePage> {
       currentUser = user;
     });
     PushNotifications.syncForUser();
+    refreshUnreadCount();
     await refreshItems();
   }
 
@@ -1148,16 +1298,42 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const Spacer(),
                     IconButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Belum ada notifikasi.'),
+                      onPressed: openNotificationsSheet,
+                      icon: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(
+                            Icons.notifications_none_rounded,
+                            size: 27,
                           ),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.notifications_none_rounded,
-                        size: 27,
+                          if (unreadNotifications > 0)
+                            Positioned(
+                              right: -2,
+                              top: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                child: Text(
+                                  unreadNotifications > 9
+                                      ? '9+'
+                                      : '$unreadNotifications',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
