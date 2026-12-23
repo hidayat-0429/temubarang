@@ -1355,48 +1355,339 @@ class _HomePageState extends State<HomePage> {
                   style: TextStyle(fontSize: 13, color: Colors.black54),
                 ),
                 const SizedBox(height: 20),
-                TextField(
-                  controller: searchController,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Cari barang, lokasi, atau deskripsi',
-                    prefixIcon: const Icon(Icons.search, color: primaryGreen),
-                    suffixIcon: searchController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              searchController.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.close, size: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: searchController,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Cari barang, lokasi, atau deskripsi',
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: primaryGreen,
                           ),
-                    filled: true,
-                    fillColor: const Color(0xFFFCFBF7),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFE3E8E4)),
+                          suffixIcon: searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  onPressed: () {
+                                    searchController.clear();
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(Icons.close, size: 18),
+                                ),
+                          filled: true,
+                          fillColor: const Color(0xFFFCFBF7),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE3E8E4),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE3E8E4),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: primaryGreen,
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFE3E8E4)),
+                    const SizedBox(width: 8),
+                    Builder(
+                      builder: (context) {
+                        final activeFilters =
+                            (selectedItemStatus != 'Semua' ? 1 : 0) +
+                            (selectedCategory != 'Semua' ? 1 : 0);
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Material(
+                              color: activeFilters > 0
+                                  ? darkGreen
+                                  : const Color(0xFFFCFBF7),
+                              borderRadius: BorderRadius.circular(16),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () {
+                                  var tempStatus = selectedItemStatus;
+                                  var tempCategory = selectedCategory;
+                                  showModalBottomSheet(
+                                    context: context,
+                                    backgroundColor: Colors.white,
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.vertical(
+                                        top: Radius.circular(24),
+                                      ),
+                                    ),
+                                    builder: (sheetContext) => StatefulBuilder(
+                                      builder: (sheetContext, setSheetState) {
+                                        return SafeArea(
+                                          child: Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              24,
+                                              16,
+                                              24,
+                                              24,
+                                            ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    const Text(
+                                                      'Filter laporan',
+                                                      style: TextStyle(
+                                                        fontSize: 18,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: darkGreen,
+                                                      ),
+                                                    ),
+                                                    const Spacer(),
+                                                    TextButton(
+                                                      onPressed: () {
+                                                        setSheetState(() {
+                                                          tempStatus = 'Semua';
+                                                          tempCategory =
+                                                              'Semua';
+                                                        });
+                                                      },
+                                                      child: const Text(
+                                                        'Reset',
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 12),
+                                                const Text(
+                                                  'Status barang',
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: darkGreen,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 8,
+                                                  children:
+                                                      [
+                                                            'Semua',
+                                                            'Hilang',
+                                                            'Ketemu',
+                                                            'Dikembalikan',
+                                                          ]
+                                                          .map((itemStatus) {
+                                                            final selected =
+                                                                tempStatus ==
+                                                                itemStatus;
+                                                            final label =
+                                                                itemStatus ==
+                                                                    'Semua'
+                                                                ? 'Semua status'
+                                                                : itemStatus;
+                                                            return ChoiceChip(
+                                                              label: Text(
+                                                                label,
+                                                              ),
+                                                              selected:
+                                                                  selected,
+                                                              onSelected: (_) {
+                                                                setSheetState(
+                                                                  () {
+                                                                    tempStatus =
+                                                                        itemStatus;
+                                                                  },
+                                                                );
+                                                              },
+                                                              selectedColor:
+                                                                  darkGreen,
+                                                              backgroundColor:
+                                                                  Colors.white,
+                                                              labelStyle: TextStyle(
+                                                                color: selected
+                                                                    ? Colors
+                                                                          .white
+                                                                    : darkGreen,
+                                                                fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w500,
+                                                              ),
+                                                              side: BorderSide(
+                                                                color: selected
+                                                                    ? darkGreen
+                                                                    : const Color(
+                                                                        0xFFD5DED7,
+                                                                      ),
+                                                              ),
+                                                              showCheckmark:
+                                                                  false,
+                                                            );
+                                                          })
+                                                          .toList(),
+                                                ),
+                                                const SizedBox(height: 20),
+                                                const Text(
+                                                  'Kategori barang',
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: darkGreen,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 8,
+                                                  children: categories.map((
+                                                    category,
+                                                  ) {
+                                                    final selected =
+                                                        tempCategory ==
+                                                        category;
+                                                    return ChoiceChip(
+                                                      label: Text(category),
+                                                      selected: selected,
+                                                      onSelected: (_) {
+                                                        setSheetState(() {
+                                                          tempCategory =
+                                                              category;
+                                                        });
+                                                      },
+                                                      selectedColor:
+                                                          primaryGreen,
+                                                      backgroundColor:
+                                                          Colors.white,
+                                                      labelStyle: TextStyle(
+                                                        color: selected
+                                                            ? Colors.white
+                                                            : Colors.black54,
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                      ),
+                                                      side: BorderSide(
+                                                        color: selected
+                                                            ? primaryGreen
+                                                            : const Color(
+                                                                0xFFD5DED7,
+                                                              ),
+                                                      ),
+                                                      showCheckmark: false,
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                                const SizedBox(height: 24),
+                                                SizedBox(
+                                                  width: double.infinity,
+                                                  child: FilledButton(
+                                                    onPressed: () {
+                                                      setState(() {
+                                                        selectedItemStatus =
+                                                            tempStatus;
+                                                        selectedCategory =
+                                                            tempCategory;
+                                                      });
+                                                      Navigator.pop(
+                                                        sheetContext,
+                                                      );
+                                                    },
+                                                    style:
+                                                        FilledButton.styleFrom(
+                                                          backgroundColor:
+                                                              primaryGreen,
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                vertical: 14,
+                                                              ),
+                                                          shape: RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  14,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                    child: const Text(
+                                                      'Terapkan filter',
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: activeFilters > 0
+                                          ? darkGreen
+                                          : const Color(0xFFE3E8E4),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.tune_rounded,
+                                    color: activeFilters > 0
+                                        ? Colors.white
+                                        : darkGreen,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (activeFilters > 0)
+                              Positioned(
+                                right: -4,
+                                top: -4,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFD3A878),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 18,
+                                    minHeight: 18,
+                                  ),
+                                  child: Text(
+                                    '$activeFilters',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: primaryGreen, width: 1.2),
-                    ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Jenis laporan',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: darkGreen,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 SegmentedButton<String>(
                   segments: [
                     ButtonSegment(
@@ -1425,15 +1716,14 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                 ),
-                const SizedBox(height: 14),
                 if (isOffline) ...[
+                  const SizedBox(height: 12),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 8,
                     ),
-                    margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF3CD),
                       borderRadius: BorderRadius.circular(10),
@@ -1461,95 +1751,9 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ],
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: ['Semua', 'Hilang', 'Ketemu', 'Dikembalikan'].map(
-                      (itemStatus) {
-                        final selected = selectedItemStatus == itemStatus;
-                        final label = itemStatus == 'Semua'
-                            ? 'Semua Status'
-                            : itemStatus;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(label),
-                            selected: selected,
-                            onSelected: (_) {
-                              setState(() {
-                                selectedItemStatus = itemStatus;
-                              });
-                            },
-                            selectedColor: darkGreen,
-                            labelStyle: TextStyle(
-                              color: selected ? Colors.white : darkGreen,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            backgroundColor: Colors.white,
-                            side: BorderSide(
-                              color: selected
-                                  ? darkGreen
-                                  : const Color(0xFFD5DED7),
-                            ),
-                          ),
-                        );
-                      },
-                    ).toList(),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Kategori barang',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: darkGreen,
-                      ),
-                    ),
-                    Text(
-                      '${categories.length - 1} kategori',
-                      style: const TextStyle(color: Colors.black54, fontSize: 12),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 42,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: categories.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final category = categories[index];
-                      final selected = selectedCategory == category;
-
-                      return ChoiceChip(
-                        label: Text(category),
-                        selected: selected,
-                        onSelected: (_) {
-                          setState(() {
-                            selectedCategory = category;
-                          });
-                        },
-                        selectedColor: primaryGreen,
-                        backgroundColor: Colors.white,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : Colors.black54,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        side: BorderSide.none,
-                        showCheckmark: false,
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 buildBanner(),
-                const SizedBox(height: 25),
+                const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
