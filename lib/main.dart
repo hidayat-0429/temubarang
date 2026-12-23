@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config/environment.dart';
+import 'push_notifications.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +20,14 @@ Future<void> main() async {
     url: Environment.supabaseUrl,
     publishableKey: Environment.supabaseKey,
   );
+
+  try {
+    await Firebase.initializeApp();
+    await PushNotifications.initialize();
+  } on Exception {
+    // Push notification tetap opsional bila Firebase belum dikonfigurasi.
+  }
+
   runApp(const TemuBarangApp());
 }
 
@@ -370,6 +380,7 @@ class _HomePageState extends State<HomePage> {
 
   String selectedCategory = 'Semua';
   String selectedStatus = 'Semua';
+  String selectedItemStatus = 'Semua';
   int selectedNavigation = 0;
 
   final List<String> categories = [
@@ -384,12 +395,27 @@ class _HomePageState extends State<HomePage> {
   final List<LostItem> items = [];
   User? currentUser;
   bool booting = true;
+  bool isOffline = false;
 
   @override
   void initState() {
     super.initState();
+    pendingPushReportId.addListener(_handlePendingPush);
     refreshItems();
     loadSession();
+  }
+
+  void _handlePendingPush() {
+    final reportId = pendingPushReportId.value;
+    if (reportId == null || reportId.isEmpty) return;
+    pendingPushReportId.value = null;
+    refreshItems();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Ada notifikasi klaim baru. Daftar laporan diperbarui.'),
+      ),
+    );
   }
 
   void showServerError() {
@@ -413,17 +439,22 @@ class _HomePageState extends State<HomePage> {
       currentUser = user;
       booting = false;
     });
+    if (user != null) {
+      PushNotifications.syncForUser();
+    }
   }
 
   Future<void> onAuthed(User user) async {
     setState(() {
       currentUser = user;
     });
+    PushNotifications.syncForUser();
     await refreshItems();
   }
 
   Future<void> logout() async {
     try {
+      await PushNotifications.unregister();
       await ReportDb.logout();
     } on Exception {
       // Sesi lokal tetap dibuang walau server tidak terjangkau.
@@ -435,28 +466,72 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  Future<void> _saveItemsCache(List<LostItem> list) async {
+    try {
+      final box = await Hive.openBox('reports_cache');
+      await box.put(
+        'items',
+        list.map((item) => item.toRow()).toList(),
+      );
+    } on Exception {
+      // Cache bersifat opsional.
+    }
+  }
+
+  Future<List<LostItem>> _loadItemsCache() async {
+    try {
+      final box = await Hive.openBox('reports_cache');
+      final raw = box.get('items');
+      if (raw is List) {
+        return raw
+            .whereType<Map>()
+            .map((row) => LostItem.fromRow(Map<String, dynamic>.from(row)))
+            .toList();
+      }
+    } on Exception {
+      // Abaikan jika cache rusak atau belum ada.
+    }
+    return [];
+  }
+
   Future<void> refreshItems() async {
     try {
       final saved = await ReportDb.loadAll();
+      await _saveItemsCache(saved);
       if (!mounted) return;
       setState(() {
+        isOffline = false;
         items
           ..clear()
           ..addAll(saved);
       });
     } on Exception {
-      showServerError();
+      final cached = await _loadItemsCache();
+      if (!mounted) return;
+      setState(() {
+        isOffline = true;
+        if (cached.isNotEmpty) {
+          items
+            ..clear()
+            ..addAll(cached);
+        }
+      });
+      if (cached.isEmpty) {
+        showServerError();
+      }
     }
   }
 
   List<LostItem> get searchCategoryItems {
-    final query = searchController.text.toLowerCase();
+    final query = searchController.text.trim().toLowerCase();
 
     return items.where((item) {
       final matchesSearch =
+          query.isEmpty ||
           item.title.toLowerCase().contains(query) ||
           item.location.toLowerCase().contains(query) ||
-          item.category.toLowerCase().contains(query);
+          item.category.toLowerCase().contains(query) ||
+          item.description.toLowerCase().contains(query);
 
       final matchesCategory =
           selectedCategory == 'Semua' || item.category == selectedCategory;
@@ -467,13 +542,19 @@ class _HomePageState extends State<HomePage> {
 
   List<LostItem> get filteredItems {
     final base = searchCategoryItems;
-    if (selectedStatus == 'Semua') return base;
-
-    return base.where((item) => item.status == selectedStatus).toList();
+    return base.where((item) {
+      final matchesType =
+          selectedStatus == 'Semua' || item.status == selectedStatus;
+      final matchesItemStatus =
+          selectedItemStatus == 'Semua' ||
+          item.itemStatus == selectedItemStatus;
+      return matchesType && matchesItemStatus;
+    }).toList();
   }
 
   @override
   void dispose() {
+    pendingPushReportId.removeListener(_handlePendingPush);
     searchController.dispose();
     super.dispose();
   }
@@ -553,6 +634,7 @@ class _HomePageState extends State<HomePage> {
             setState(() {
               selectedCategory = 'Semua';
               selectedStatus = 'Semua';
+              selectedItemStatus = 'Semua';
               searchController.clear();
               selectedNavigation = 0;
             });
@@ -689,24 +771,39 @@ class _HomePageState extends State<HomePage> {
                       color: const Color(0xFFE3EDFB),
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.front_hand_outlined,
-                          color: Color(0xFF1D4ED8),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            'Diklaim oleh: ${claimants.join(', ')}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.verified_user_outlined,
                               color: Color(0xFF1D4ED8),
+                              size: 20,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'Diklaim oleh: ${claimants.join(', ')}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1D4ED8),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (item.itemStatus == 'Ketemu') ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Pastikan pengklaim menunjukkan ciri/bukti kepemilikan sebelum menandai barang dikembalikan.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF1E3A8A),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -795,6 +892,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> markItemStatus(LostItem item, String newStatus) async {
+    if (newStatus == 'Dikembalikan') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Konfirmasi Pengembalian'),
+          content: const Text(
+            'Pastikan barang sudah benar-benar diserahkan ke pemilik yang terverifikasi. Tandai sebagai Dikembalikan?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: FilledButton.styleFrom(backgroundColor: primaryGreen),
+              child: const Text('Ya, Dikembalikan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    if (!mounted) return;
     Navigator.pop(context);
     try {
       await ReportDb.setItemStatus(item.id!, newStatus);
@@ -817,6 +938,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> claimItem(LostItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Konfirmasi Klaim Barang'),
+        content: Text(
+          'Yakin "${item.title}" adalah barang milikmu? Pelapor akan menerima notifikasi dan kamu perlu menunjukkan bukti/ciri barang saat serah terima.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFD3A878),
+            ),
+            child: const Text('Kirim Klaim'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    if (!mounted) return;
     Navigator.pop(context);
     bool ok;
     try {
@@ -1036,8 +1181,17 @@ class _HomePageState extends State<HomePage> {
                   controller: searchController,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: 'Cari nama barang atau lokasi...',
+                    hintText: 'Cari nama barang, lokasi, atau deskripsi...',
                     prefixIcon: const Icon(Icons.search, color: primaryGreen),
+                    suffixIcon: searchController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            onPressed: () {
+                              searchController.clear();
+                              setState(() {});
+                            },
+                            icon: const Icon(Icons.close, size: 18),
+                          ),
                     filled: true,
                     fillColor: const Color(0xFFFCFBF7),
                     contentPadding: const EdgeInsets.symmetric(vertical: 16),
@@ -1083,6 +1237,79 @@ class _HomePageState extends State<HomePage> {
                     selectedBackgroundColor: primaryGreen,
                     selectedForegroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (isOffline) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF3CD),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFFE69C)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.wifi_off_rounded,
+                          size: 16,
+                          color: Color(0xFF856404),
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Mode Offline — menampilkan data cache terakhir.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF856404),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['Semua', 'Hilang', 'Ketemu', 'Dikembalikan']
+                        .map((itemStatus) {
+                          final selected = selectedItemStatus == itemStatus;
+                          final label = itemStatus == 'Semua'
+                              ? 'Semua Status'
+                              : itemStatus;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(label),
+                              selected: selected,
+                              onSelected: (_) {
+                                setState(() {
+                                  selectedItemStatus = itemStatus;
+                                });
+                              },
+                              selectedColor: darkGreen,
+                              labelStyle: TextStyle(
+                                color: selected ? Colors.white : darkGreen,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              backgroundColor: Colors.white,
+                              side: BorderSide(
+                                color: selected
+                                    ? darkGreen
+                                    : const Color(0xFFD5DED7),
+                              ),
+                            ),
+                          );
+                        })
+                        .toList(),
                   ),
                 ),
                 const SizedBox(height: 22),
