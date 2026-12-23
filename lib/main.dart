@@ -369,7 +369,7 @@ class ItemImage extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => error(),
+        errorBuilder: (_, _, _) => error(),
       );
     }
     return Image.file(
@@ -377,7 +377,7 @@ class ItemImage extends StatelessWidget {
       width: width,
       height: height,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => error(),
+      errorBuilder: (_, _, _) => error(),
     );
   }
 }
@@ -488,6 +488,11 @@ class _HomePageState extends State<HomePage> {
                   IconButton(
                     onPressed: () => Navigator.pop(sheetContext),
                     icon: const Icon(Icons.close),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                   ),
                 ],
               ),
@@ -619,10 +624,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _saveItemsCache(List<LostItem> list) async {
     try {
       final box = await Hive.openBox('reports_cache');
-      await box.put(
-        'items',
-        list.map((item) => item.toRow()).toList(),
-      );
+      await box.put('items', list.map((item) => item.toRow()).toList());
     } on Exception {
       // Cache bersifat opsional.
     }
@@ -1079,7 +1081,7 @@ class _HomePageState extends State<HomePage> {
       SnackBar(
         content: Text(
           newStatus == 'Ketemu'
-              ? 'Mantap! Barang ditandai sudah ketemu.'
+              ? 'Barang ditandai sudah ketemu.'
               : 'Barang ditandai sudah dikembalikan.',
         ),
         backgroundColor: primaryGreen,
@@ -1126,7 +1128,7 @@ class _HomePageState extends State<HomePage> {
       SnackBar(
         content: Text(
           ok
-              ? 'Klaim terkirim! Hubungi pelapor untuk mengambil barang.'
+              ? 'Klaim terkirim. Hubungi pelapor untuk mengambil barang.'
               : 'Kamu sudah klaim barang ini.',
         ),
         backgroundColor: primaryGreen,
@@ -1338,26 +1340,26 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 25),
+                const SizedBox(height: 24),
                 Text(
-                  'Halo, ${currentUser!.name}! 👋',
+                  currentUser!.name,
                   style: const TextStyle(
                     fontSize: 22,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: darkGreen,
                   ),
                 ),
-                const SizedBox(height: 7),
+                const SizedBox(height: 4),
                 const Text(
-                  'Temukan kembali barang yang hilang bersama kami.',
+                  'Temukan kembali barang yang hilang bersama kami',
                   style: TextStyle(fontSize: 13, color: Colors.black54),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 TextField(
                   controller: searchController,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: 'Cari nama barang, lokasi, atau deskripsi...',
+                    hintText: 'Cari barang, lokasi, atau deskripsi',
                     prefixIcon: const Icon(Icons.search, color: primaryGreen),
                     suffixIcon: searchController.text.isEmpty
                         ? null
@@ -1372,17 +1374,25 @@ class _HomePageState extends State<HomePage> {
                     fillColor: const Color(0xFFFCFBF7),
                     contentPadding: const EdgeInsets.symmetric(vertical: 16),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: BorderSide.none,
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: Color(0xFFE3E8E4)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: Color(0xFFE3E8E4)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: primaryGreen, width: 1.2),
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 24),
                 const Text(
-                  'Jenis Laporan',
+                  'Jenis laporan',
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
                     color: darkGreen,
                   ),
                 ),
@@ -1454,65 +1464,65 @@ class _HomePageState extends State<HomePage> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: ['Semua', 'Hilang', 'Ketemu', 'Dikembalikan']
-                        .map((itemStatus) {
-                          final selected = selectedItemStatus == itemStatus;
-                          final label = itemStatus == 'Semua'
-                              ? 'Semua Status'
-                              : itemStatus;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(label),
-                              selected: selected,
-                              onSelected: (_) {
-                                setState(() {
-                                  selectedItemStatus = itemStatus;
-                                });
-                              },
-                              selectedColor: darkGreen,
-                              labelStyle: TextStyle(
-                                color: selected ? Colors.white : darkGreen,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              backgroundColor: Colors.white,
-                              side: BorderSide(
-                                color: selected
-                                    ? darkGreen
-                                    : const Color(0xFFD5DED7),
-                              ),
+                    children: ['Semua', 'Hilang', 'Ketemu', 'Dikembalikan'].map(
+                      (itemStatus) {
+                        final selected = selectedItemStatus == itemStatus;
+                        final label = itemStatus == 'Semua'
+                            ? 'Semua Status'
+                            : itemStatus;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(label),
+                            selected: selected,
+                            onSelected: (_) {
+                              setState(() {
+                                selectedItemStatus = itemStatus;
+                              });
+                            },
+                            selectedColor: darkGreen,
+                            labelStyle: TextStyle(
+                              color: selected ? Colors.white : darkGreen,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
-                          );
-                        })
-                        .toList(),
+                            backgroundColor: Colors.white,
+                            side: BorderSide(
+                              color: selected
+                                  ? darkGreen
+                                  : const Color(0xFFD5DED7),
+                            ),
+                          ),
+                        );
+                      },
+                    ).toList(),
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Kategori Barang',
+                      'Kategori barang',
                       style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                         color: darkGreen,
                       ),
                     ),
                     Text(
                       '${categories.length - 1} kategori',
-                      style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      style: const TextStyle(color: Colors.black54, fontSize: 12),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 SizedBox(
                   height: 42,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 9),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
                       final category = categories[index];
                       final selected = selectedCategory == category;
@@ -1544,10 +1554,10 @@ class _HomePageState extends State<HomePage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Laporan Terbaru',
+                      'Laporan terbaru',
                       style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                         color: darkGreen,
                       ),
                     ),
@@ -1556,12 +1566,12 @@ class _HomePageState extends State<HomePage> {
                       style: const TextStyle(
                         color: primaryGreen,
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
               ],
             ),
           ),
@@ -1569,7 +1579,7 @@ class _HomePageState extends State<HomePage> {
         if (filteredItems.isEmpty)
           const SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.all(35),
+              padding: EdgeInsets.all(32),
               child: Column(
                 children: [
                   Icon(Icons.search_off, size: 55, color: Colors.grey),
@@ -2240,7 +2250,7 @@ class _ReportPageState extends State<ReportPage> {
               ),
               const SizedBox(height: 9),
               DropdownButtonFormField<String>(
-                value: selectedCategory,
+                initialValue: selectedCategory,
                 decoration: inputDecoration(
                   'Pilih kategori',
                   Icons.category_outlined,
@@ -2403,12 +2413,13 @@ class ItemCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFEAECE9)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.035),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -2622,7 +2633,7 @@ class ReportChoiceCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: color, size: 27),
