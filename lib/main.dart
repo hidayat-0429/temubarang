@@ -1424,6 +1424,7 @@ class _HomePageState extends State<HomePage> {
                                   var tempCategory = selectedCategory;
                                   showModalBottomSheet(
                                     context: context,
+                                    isScrollControlled: true,
                                     backgroundColor: Colors.white,
                                     shape: const RoundedRectangleBorder(
                                       borderRadius: BorderRadius.vertical(
@@ -1433,7 +1434,7 @@ class _HomePageState extends State<HomePage> {
                                     builder: (sheetContext) => StatefulBuilder(
                                       builder: (sheetContext, setSheetState) {
                                         return SafeArea(
-                                          child: Padding(
+                                          child: SingleChildScrollView(
                                             padding: const EdgeInsets.fromLTRB(
                                               24,
                                               16,
@@ -1692,15 +1693,24 @@ class _HomePageState extends State<HomePage> {
                   segments: [
                     ButtonSegment(
                       value: 'Semua',
-                      label: Text('Semua (${base.length})'),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Semua (${base.length})'),
+                      ),
                     ),
                     ButtonSegment(
                       value: 'Hilang',
-                      label: Text('Hilang ($lostCount)'),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Hilang ($lostCount)'),
+                      ),
                     ),
                     ButtonSegment(
                       value: 'Ditemukan',
-                      label: Text('Ditemukan ($foundCount)'),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Ditemukan ($foundCount)'),
+                      ),
                     ),
                   ],
                   selected: {selectedStatus},
@@ -1713,7 +1723,7 @@ class _HomePageState extends State<HomePage> {
                   style: SegmentedButton.styleFrom(
                     selectedBackgroundColor: primaryGreen,
                     selectedForegroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
                 ),
                 if (isOffline) ...[
@@ -2654,15 +2664,15 @@ class ItemCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       StatusBadge(status: item.status),
                       if (item.itemStatus == 'Dikembalikan' ||
                           (item.status == 'Hilang' &&
-                              item.itemStatus == 'Ketemu')) ...[
-                        const SizedBox(width: 6),
+                              item.itemStatus == 'Ketemu'))
                         ItemStatusBadge(itemStatus: item.itemStatus),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -2710,19 +2720,39 @@ class ItemCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (onEdit != null)
-              IconButton(
-                onPressed: onEdit,
-                tooltip: 'Edit laporan',
-                icon: const Icon(Icons.edit_outlined, color: primaryGreen),
-              ),
-            if (onDelete != null)
-              IconButton(
-                onPressed: onDelete,
-                tooltip: 'Hapus laporan',
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+            if (onEdit != null || onDelete != null)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onEdit != null)
+                    IconButton(
+                      onPressed: onEdit,
+                      tooltip: 'Edit laporan',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(6),
+                      iconSize: 20,
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: primaryGreen,
+                      ),
+                    ),
+                  if (onDelete != null)
+                    IconButton(
+                      onPressed: onDelete,
+                      tooltip: 'Hapus laporan',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(6),
+                      iconSize: 20,
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.red,
+                      ),
+                    ),
+                ],
               )
-            else if (onEdit == null)
+            else
               const Icon(Icons.chevron_right, color: Colors.grey),
           ],
         ),
