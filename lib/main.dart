@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -417,6 +418,7 @@ class _HomePageState extends State<HomePage> {
   User? currentUser;
   bool booting = true;
   bool isOffline = false;
+  bool isLoadingItems = false;
   int unreadNotifications = 0;
 
   @override
@@ -647,12 +649,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> refreshItems() async {
+    if (mounted) {
+      setState(() {
+        isLoadingItems = true;
+      });
+    }
     try {
       final saved = await ReportDb.loadAll();
       await _saveItemsCache(saved);
       if (!mounted) return;
       setState(() {
         isOffline = false;
+        isLoadingItems = false;
         items
           ..clear()
           ..addAll(saved);
@@ -662,6 +670,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         isOffline = true;
+        isLoadingItems = false;
         if (cached.isNotEmpty) {
           items
             ..clear()
@@ -1035,11 +1044,44 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => shareReport(item),
+                    icon: const Icon(Icons.share_outlined, size: 18),
+                    label: const Text('Bagikan info laporan'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: darkGreen,
+                      side: const BorderSide(color: Color(0xFFD5DED7)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Future<void> shareReport(LostItem item) async {
+    final text =
+        '[TemuBarang - ${item.status}]\n'
+        '${item.title}\n'
+        'Kategori: ${item.category}\n'
+        'Lokasi: ${item.location}\n'
+        'Status: ${item.itemStatus}\n'
+        '${item.description}';
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Info laporan disalin. Siap dibagikan ke WhatsApp atau grup.'),
+        backgroundColor: primaryGreen,
+      ),
     );
   }
 
@@ -1267,7 +1309,14 @@ class _HomePageState extends State<HomePage> {
     final lostCount = base.where((item) => item.status == 'Hilang').length;
     final foundCount = base.where((item) => item.status == 'Ditemukan').length;
 
-    return CustomScrollView(
+    return RefreshIndicator(
+      color: primaryGreen,
+      onRefresh: () async {
+        await refreshItems();
+        await refreshUnreadCount();
+      },
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
@@ -1790,7 +1839,16 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
-        if (filteredItems.isEmpty)
+        if (isLoadingItems && items.isEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(
+                child: CircularProgressIndicator(color: primaryGreen),
+              ),
+            ),
+          )
+        else if (filteredItems.isEmpty)
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(32),
@@ -1823,88 +1881,91 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
       ],
+    ),
     );
   }
 
   Widget buildBanner() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(21),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF829D88), Color(0xFF526F5A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Barang Hilang?',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                const Text(
-                  'Buat laporan dan bantu orang lain '
-                  'menemukan barangnya.',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 15),
-                ElevatedButton(
-                  onPressed: openReportChoice,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: primaryGreen,
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'Buat Laporan',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
+    return InkWell(
+      onTap: openReportChoice,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF829D88), Color(0xFF526F5A)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          const SizedBox(width: 10),
-          const Icon(Icons.find_in_page_rounded, color: Colors.white, size: 75),
-        ],
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'Barang hilang?',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Buat laporan dan bantu orang lain menemukan barangnya.',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.find_in_page_outlined,
+                color: Colors.white,
+                size: 24,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget buildActivity() {
     return Padding(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Aktivitas Saya',
+            'Aktivitas saya',
             style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
               color: darkGreen,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           const Text(
-            'Daftar laporan yang kamu buat.',
-            style: TextStyle(color: Colors.grey),
+            'Daftar laporan yang kamu buat',
+            style: TextStyle(color: Colors.black54, fontSize: 13),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           Expanded(
             child: Builder(
               builder: (context) {
@@ -2502,6 +2563,34 @@ class _ReportPageState extends State<ReportPage> {
                   return null;
                 },
               ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children:
+                    [
+                          'Perpustakaan',
+                          'Kantin',
+                          'Parkiran',
+                          'Masjid',
+                          'Gedung Kuliah',
+                          'Lab Komputer',
+                        ]
+                        .map(
+                          (area) => ActionChip(
+                            label: Text(
+                              area,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFFD5DED7)),
+                            onPressed: () {
+                              locationController.text = area;
+                            },
+                          ),
+                        )
+                        .toList(),
+              ),
               const SizedBox(height: 20),
               const Text(
                 'Nomor WhatsApp',
@@ -2623,7 +2712,7 @@ class ItemCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 13),
+        margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -2640,7 +2729,7 @@ class ItemCard extends StatelessWidget {
         child: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(12),
               child: item.photoPaths.isNotEmpty
                   ? ItemImage(
                       path: item.photoPaths.first,
@@ -2688,17 +2777,17 @@ class ItemCard extends StatelessWidget {
                   const SizedBox(height: 7),
                   Text(
                     item.category,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: const TextStyle(fontSize: 12, color: Colors.black54),
                   ),
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       const Icon(
                         Icons.location_on_outlined,
                         size: 14,
-                        color: Colors.grey,
+                        color: Colors.black54,
                       ),
-                      const SizedBox(width: 3),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           item.location,
@@ -2706,16 +2795,16 @@ class ItemCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 11,
-                            color: Colors.grey,
+                            color: Colors.black54,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Text(
                     item.date,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    style: const TextStyle(fontSize: 10, color: Colors.black54),
                   ),
                 ],
               ),
