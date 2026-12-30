@@ -22,4 +22,17 @@ void main() {
     expect(find.text('Hilang'), findsOneWidget);
     expect(find.text('Ketemu'), findsOneWidget);
   });
+
+  testWidgets('ItemStatusBadge Dikembalikan tampil sesuai label', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ItemStatusBadge(itemStatus: 'Dikembalikan'),
+        ),
+      ),
+    );
+    expect(find.text('Dikembalikan'), findsOneWidget);
+  });
 }

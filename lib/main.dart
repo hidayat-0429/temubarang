@@ -1999,19 +1999,24 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
 
-                return ListView.builder(
-                  itemCount: myItems.length,
-                  itemBuilder: (context, index) {
-                    return ItemCard(
-                      item: myItems[index],
-                      onTap: () => openDetail(myItems[index]),
-                      onEdit: () => openReportForm(
-                        myItems[index].status,
-                        existing: myItems[index],
-                      ),
-                      onDelete: () => confirmDelete(myItems[index]),
-                    );
-                  },
+                return RefreshIndicator(
+                  color: primaryGreen,
+                  onRefresh: refreshItems,
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: myItems.length,
+                    itemBuilder: (context, index) {
+                      return ItemCard(
+                        item: myItems[index],
+                        onTap: () => openDetail(myItems[index]),
+                        onEdit: () => openReportForm(
+                          myItems[index].status,
+                          existing: myItems[index],
+                        ),
+                        onDelete: () => confirmDelete(myItems[index]),
+                      );
+                    },
+                  ),
                 );
               },
             ),
